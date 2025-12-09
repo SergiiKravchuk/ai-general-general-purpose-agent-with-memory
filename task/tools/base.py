@@ -25,7 +25,8 @@ class BaseTool(ABC):
                 msg.content = StrictStr(result)
         except Exception as e:
             msg.content = StrictStr(f"ERROR during tool call execution:\n {e}")
-
+            import traceback
+            traceback.print_exc()
         return msg
 
     @abstractmethod
