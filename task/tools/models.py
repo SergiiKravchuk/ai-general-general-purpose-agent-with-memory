@@ -10,3 +10,8 @@ class ToolCallParams:
     choice: Choice
     api_key: str
     conversation_id: str
+
+@dataclass
+class SlimToolCallParams:
+    tool_call: ToolCall
+    api_key: str

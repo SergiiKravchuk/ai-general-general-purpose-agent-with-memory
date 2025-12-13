@@ -3,10 +3,19 @@ from typing import Any
 
 from task.tools.base import BaseTool
 from task.tools.memory.memory_store import LongTermMemoryStore
+from task.tools.models import ToolCallParams, SlimToolCallParams
+from abc import ABC, abstractmethod
+from typing import Any
+
+from aidial_client.types.chat import ToolParam, FunctionParam
+from aidial_client.types.chat.legacy.chat_completion import Role
+from aidial_sdk.chat_completion import Message
+from pydantic import StrictStr
+
 from task.tools.models import ToolCallParams
 
 
-class StoreMemoryTool(BaseTool):
+class StoreMemoryTool:
     """
     Tool for storing long-term memories about the user.
 
@@ -17,6 +26,35 @@ class StoreMemoryTool(BaseTool):
     - Goals and plans (learning Spanish, traveling to Japan)
     - Important context (has a cat named Mittens)
     """
+
+    async def execute(self, tool_call_params: SlimToolCallParams) -> Message:
+        msg = Message(
+            role=Role.TOOL,
+            name=StrictStr(tool_call_params.tool_call.function.name),
+            tool_call_id=StrictStr(tool_call_params.tool_call.id),
+        )
+        try:
+            result = await self._execute(tool_call_params)
+            if isinstance(result, Message):
+                msg = result
+            else:
+                msg.content = StrictStr(result)
+        except Exception as e:
+            msg.content = StrictStr(f"ERROR during tool call execution:\n {e}")
+            import traceback
+            traceback.print_exc()
+        return msg
+
+    @property
+    def schema(self) -> ToolParam:
+        return ToolParam(
+            type="function",
+            function=FunctionParam(
+                name=self.name,
+                description=self.description,
+                parameters=self.parameters
+            )
+        )
 
     def __init__(self, memory_store: LongTermMemoryStore):
         self.memory_store = memory_store
@@ -71,7 +109,7 @@ class StoreMemoryTool(BaseTool):
         #  - importance is number, description: "Importance score between 0 and 1. Higher means more important to remember.", minimum is 0, maximum is 1, default is 0.5
         #  - topics is array of strings, description: "Related topics or tags for the memory", default is empty array
 
-    async def _execute(self, tool_call_params: ToolCallParams) -> str:
+    async def _execute(self, tool_call_params: SlimToolCallParams) -> str:
         tool_arguments: dict[str, Any] = json.loads(tool_call_params.tool_call.function.arguments)
 
         content = tool_arguments.get("content")
@@ -82,7 +120,6 @@ class StoreMemoryTool(BaseTool):
         result_status = await self.memory_store.add_memory(api_key=tool_call_params.api_key, content=content,
                                                            category=category, importance=importance, topics=topics)
 
-        tool_call_params.stage.append_content(result_status)
 
         return result_status
 

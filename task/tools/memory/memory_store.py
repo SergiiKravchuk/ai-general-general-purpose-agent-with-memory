@@ -48,7 +48,7 @@ class LongTermMemoryStore:
         #    The memories will persist in appdata for this agent in `__long-memories` folder and `data.json` file
         #    (You will be able to check it also in Chat UI in attachments)
 
-    async def _load_memories(self, api_key: str) -> MemoryCollection:
+    async def load_memories(self, api_key: str) -> MemoryCollection:
         print("DEBUG: Loading memories")
         adial_client = AsyncDial(base_url=self.endpoint, api_key=api_key, api_version="2025-01-01-preview")
 
@@ -121,7 +121,7 @@ class LongTermMemoryStore:
         """Add a new memory to storage."""
         print(f"DEBUG: Adding a new memory: content = {content}, importance = {importance}, category = {category}, topics = {topics}")
 
-        memory_collection = await self._load_memories(api_key=api_key)
+        memory_collection = await self.load_memories(api_key=api_key)
 
         content_embedding = self.model.encode([content])[0].tolist()
 
@@ -162,7 +162,7 @@ class LongTermMemoryStore:
         """
         print(f"DEBUG: Searching for a memory match: query = {query}")
 
-        memory_collection = await self._load_memories(api_key=api_key)
+        memory_collection = await self.load_memories(api_key=api_key)
 
         if not memory_collection.memories:
             return []

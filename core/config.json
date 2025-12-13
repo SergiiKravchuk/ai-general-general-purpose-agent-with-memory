@@ -25,7 +25,19 @@
       "upstreams": [
         {
           "endpoint": "https://api.openai.com/v1/chat/completions",
-          "key": "${OPENAI_API_KEY}"
+          "key": "<add_key>"
+        }
+      ]
+    },
+    "gpt-5-nano": {
+      "displayName": "GPT-5-nano",
+      "endpoint": "http://adapter-dial-openai:5000/openai/deployments/gpt-5-nano/chat/completions",
+      "iconUrl": "http://localhost:3001/gpt4.svg",
+      "type": "chat",
+      "upstreams": [
+        {
+          "endpoint": "https://api.openai.com/v1/chat/completions",
+          "key": "<add_key>"
         }
       ]
     },
@@ -37,7 +49,7 @@
       "upstreams": [
         {
           "endpoint": "https://api.openai.com/v1/images/generations",
-          "key": "${OPENAI_API_KEY}"
+          "key": "<add_key>"
         }
       ]
     }

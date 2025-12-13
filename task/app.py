@@ -4,7 +4,7 @@ from aidial_sdk import DIALApp
 from aidial_sdk.chat_completion import ChatCompletion, Request, Response
 
 from task.agent import GeneralPurposeAgent
-from task.prompts import SYSTEM_PROMPT_REFINED
+from task.prompts import SYSTEM_PROMPT_REFINED, SYSTEM_PROMPT_WITH_USER_INFO
 from task.tools.base import BaseTool
 from task.tools.deployment.image_generation_tool import ImageGenerationTool
 from task.tools.files.file_content_extraction_tool import FileContentExtractionTool
@@ -59,8 +59,6 @@ class GeneralPurposeAgentApplication(ChatCompletion):
                 tool_name="execute_code",
                 dial_endpoint=DIAL_ENDPOINT
             ),
-            StoreMemoryTool(memory_store=self.memory_store),
-            SearchMemoryTool(memory_store=self.memory_store),
             DeleteMemoryTool(memory_store=self.memory_store)
         ]
 
@@ -76,8 +74,9 @@ class GeneralPurposeAgentApplication(ChatCompletion):
         with response.create_single_choice() as choice:
             await GeneralPurposeAgent(
                 endpoint=DIAL_ENDPOINT,
-                system_prompt=SYSTEM_PROMPT_REFINED,
-                tools=self.tools
+                system_prompt=SYSTEM_PROMPT_WITH_USER_INFO,
+                tools=self.tools,
+                memory_store=self.memory_store
             ).handle_request(
                 choice=choice,
                 deployment_name=DEPLOYMENT_NAME,
