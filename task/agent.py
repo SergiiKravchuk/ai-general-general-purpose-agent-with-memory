@@ -23,7 +23,7 @@ class GeneralPurposeAgent:
             endpoint: str,
             system_prompt: str,
             tools: list[BaseTool],
-            memory_store: LongTermMemoryStore  # TODO: remove tmp parameter
+            memory_store: LongTermMemoryStore
     ):
         self.endpoint = endpoint
         self.system_prompt = system_prompt
@@ -36,6 +36,8 @@ class GeneralPurposeAgent:
             TOOL_CALL_HISTORY_KEY: []
         }
         self.memory_store = memory_store
+        self.store_memory_tool = StoreMemoryTool(memory_store=self.memory_store)
+        self.background_worker_deployment = "gpt-5-nano"
 
     @staticmethod
     def find_last_user_message(conversation: list[Message]) -> Message | None:
@@ -45,9 +47,8 @@ class GeneralPurposeAgent:
 
         return None
 
-
     # TODO: consider moving this to a separate, standalone class
-    async def update_user_storage(self, api_key: str, deployment_name: str, user_message: Message, assistant: Message):
+    async def update_user_storage(self, api_key: str, user_message: Message, assistant: Message):
         print(f"Updating user info with user_message={user_message}, assistant_message={assistant}")
 
         client: AsyncDial = AsyncDial(
@@ -69,12 +70,11 @@ class GeneralPurposeAgent:
             for message in [system_message, user_message, assistant]
         ]
 
-        tool = StoreMemoryTool(memory_store=self.memory_store)
         response = await client.chat.completions.create(
             messages=unpacked_messages,
-            tools=[tool.schema],
+            tools=[self.store_memory_tool.schema],
             stream=False,
-            deployment_name=deployment_name,
+            deployment_name=self.background_worker_deployment,
         )
 
         choice = response.choices[0]
@@ -84,14 +84,14 @@ class GeneralPurposeAgent:
         if choice.message.tool_calls:
             print("Got new info for memories")
             tool_call = choice.message.tool_calls[0]
-            await self._process_memory_tool_call_(tool, tool_call=ToolCall.validate(tool_call), api_key=api_key)
+            await self._process_memory_tool_call_(tool_call=ToolCall.validate(tool_call), api_key=api_key)
 
-    async def _process_memory_tool_call_(self, tool: StoreMemoryTool, tool_call: ToolCall, api_key: str):
-        if tool_call.function.name != tool.name:
+    async def _process_memory_tool_call_(self, tool_call: ToolCall, api_key: str):
+        if tool_call.function.name != self.store_memory_tool.name:
             print(f"DEBUG: Unknown tool {tool_call.function.name}:\n{tool_call.model_dump_json(indent=2)}")
             return
 
-        await tool.execute(SlimToolCallParams(tool_call=tool_call, api_key=api_key))
+        await self.store_memory_tool.execute(SlimToolCallParams(tool_call=tool_call, api_key=api_key))
 
     async def handle_request(self, deployment_name: str, choice: Choice,
                              request: Request, response: Response) -> Message:
@@ -104,7 +104,6 @@ class GeneralPurposeAgent:
 
         await self.update_user_storage(
             api_key=request.api_key,
-            deployment_name=deployment_name,
             user_message=latest_user_message,
             assistant=latest_assistant_message)
 
@@ -180,7 +179,6 @@ class GeneralPurposeAgent:
 
         return assistant_message
 
-    # TODO: check the current solution is correct
     async def _prepare_system_prompt(self, api_key: str):
         memories_about_user = await self.memory_store.load_memories(api_key=api_key)
 

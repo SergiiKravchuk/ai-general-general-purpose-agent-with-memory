@@ -1,3 +1,4 @@
+import asyncio
 import json
 from typing import Any
 
@@ -78,31 +79,41 @@ class StoreMemoryTool:
         return {
             "type": "object",
             "properties": {
-                "content": {
-                    "type": "string",
-                    "description": "The memory content to store. Should be a clear, concise fact about the user."
-                },
-                "category": {
-                    "type": "string",
-                    "description": "Category of the info (e.g., 'preferences', 'personal_info', 'goals', 'plans', 'context')",
-                    "default": "general"
-                },
-                "importance": {
-                    "type": "number",
-                    "description": "Importance score between 0 and 1. Higher means more important to remember.",
-                    "minimum": 0,
-                    "maximum": 1,
-                    "default": 0.5
-                },
-                "topics": {
+                "memories": {
                     "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Related topics or tags for the memory",
-                    "default": []
+                    "description": "A list of memories containing persistent information about the user.",
+                    "items": {
+                        "type": "object",
+                        "required": ["content", "category"],
+                        "properties": {
+                            "content": {
+                                "type": "string",
+                                "description": "The memory content to store. Should be a clear, concise fact about the user."
+                            },
+                            "category": {
+                                "type": "string",
+                                "description": "Category of the info (e.g., 'preferences', 'personal_info', 'goals', 'plans', 'context')",
+                                "default": "general"
+                            },
+                            "importance": {
+                                "type": "number",
+                                "description": "Importance score between 0 and 1. Higher means more important to remember.",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "default": 0.5
+                            },
+                            "topics": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Related topics or tags for the memory",
+                                "default": []
+                            }
+                        }
+                    }
                 }
-            },
-            "required": ["content", "category"]
+            }
         }
+
         # +TODO: provide tool parameters JSON Schema:
         #  - content is string, description: "The memory content to store. Should be a clear, concise fact about the user.", required
         #  - category is string, description: "Category of the info (e.g., 'preferences', 'personal_info', 'goals', 'plans', 'context')", default is 'general' required
@@ -110,18 +121,19 @@ class StoreMemoryTool:
         #  - topics is array of strings, description: "Related topics or tags for the memory", default is empty array
 
     async def _execute(self, tool_call_params: SlimToolCallParams) -> str:
-        tool_arguments: dict[str, Any] = json.loads(tool_call_params.tool_call.function.arguments)
+        tool_arguments_container: dict[str, Any] = json.loads(tool_call_params.tool_call.function.arguments)
 
-        content = tool_arguments.get("content")
-        category = tool_arguments.get("category")
-        importance = tool_arguments.get("importance", 0.5)
-        topics = tool_arguments.get("topics")
+        save_memory_tasks = [
+            self.memory_store.add_memory(api_key=tool_call_params.api_key,
+                                         content=tool_arguments.get("content"),
+                                         category=tool_arguments.get("category"),
+                                         importance=tool_arguments.get("importance", 0.5),
+                                         topics=tool_arguments.get("topics"))
+            for tool_arguments in tool_arguments_container.get("memories")
+        ]
 
-        result_status = await self.memory_store.add_memory(api_key=tool_call_params.api_key, content=content,
-                                                           category=category, importance=importance, topics=topics)
-
-
-        return result_status
+        results = await asyncio.gather(*save_memory_tasks)
+        return results[0] if results else "No memory were stored"
 
         #+TODO:
         # 1. Load arguments with `json`
